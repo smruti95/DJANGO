@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>User Search</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; }
+        .search-box { position: relative; display: inline-block; width: 350px; }
+        .search-box input { width: 100%; padding: 8px; box-sizing: border-box; }
+        .dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            border: 1px solid #ccc;
+            background: #fff;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: none;
+            z-index: 10;
+        }
+        .dropdown li { padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; }
+        .dropdown li:hover { background: #f0f0f0; }
+    </style>
+</head>
+<body>
+    <h1>Search Users (Elasticsearch)</h1>
+    <form id="search-form" method="get" action="">
+        <div class="search-box">
+            <input
+                id="search-input"
+                type="text"
+                name="q"
+                value="{{ query }}"
+                placeholder="Search by name, username, or email..."
+                autocomplete="off"
+            >
+            <ul id="autocomplete-dropdown" class="dropdown"></ul>
+        </div>
+        <button type="submit">Search</button>
+    </form>
+
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% elif query %}
+        <h2>Results for "{{ query }}"</h2>
+        <ul>
+            {% for user in results %}
+                <li>
+                    <strong>{{ user.username }}</strong>
+                    ({{ user.first_name }} {{ user.last_name }}) &mdash; {{ user.email }}
+                </li>
+            {% empty %}
+                <li>No matching users found.</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <script>
+        const input = document.getElementById("search-input");
+        const dropdown = document.getElementById("autocomplete-dropdown");
+        const form = document.getElementById("search-form");
+
+        input.addEventListener("input", async () => {
+            const q = input.value.trim();
+            if (!q) {
+                dropdown.style.display = "none";
+                dropdown.innerHTML = "";
+                return;
+            }
+
+            try {
+                const res = await fetch(`/search/autocomplete/?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                dropdown.innerHTML = "";
+
+                if (!data.results || data.results.length === 0) {
+                    dropdown.style.display = "none";
+                    return;
+                }
+
+                data.results.forEach((user) => {
+                    const li = document.createElement("li");
+                    const fullName = `${user.first_name} ${user.last_name}`.trim();
+                    li.textContent = fullName
+                        ? `${user.username} (${fullName}) — ${user.email}`
+                        : `${user.username}${user.email ? " — " + user.email : ""}`;
+                    li.addEventListener("click", () => {
+                        input.value = user.username;
+                        dropdown.style.display = "none";
+                        form.submit();
+                    });
+                    dropdown.appendChild(li);
+                });
+                dropdown.style.display = "block";
+            } catch (err) {
+                dropdown.style.display = "none";
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest(".search-box")) {
+                dropdown.style.display = "none";
+            }
+        });
+    </script>
+</body>
+</html>
